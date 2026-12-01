@@ -55,11 +55,11 @@ Keys "- "; Keys "^b"; Keys "a"; Keys "{ENTER}"; Keys "b"
 $c = Note-Content
 Check "kalin modu yeni maddede surer" ($c.text -eq "- a`n- b" -and (Marks-Text $c) -match "b:a" -and (Marks-Text $c) -match "b$") "$($c.text -replace "`n", '\n') [$(Marks-Text $c)]"
 Keys "^b"
-# Tab liste disinda sekme yazar
+# Tab liste disinda ayardaki kadar bosluk yazar (TEK-669; varsayilan 4)
 Reset-Editor
 Keys "{TAB}x"
 $c = Note-Content
-Check "liste disinda Tab sekme" ($c.text -eq "`tx") ($c.text -replace "`t", "\t")
+Check "liste disinda Tab 4 bosluk" ($c.text -ceq "    x") "[$($c.text)]"
 
 # 4) Duz metin yapistirma
 Reset-Editor

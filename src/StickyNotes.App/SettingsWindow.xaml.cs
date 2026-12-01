@@ -29,6 +29,7 @@ public partial class SettingsWindow : Window
         foreach (var f in Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase))
             FontFamilyCombo.Items.Add(f);
         foreach (var s in NoteFontStyle.All) FontStyleCombo.Items.Add(new Choice<string>(s, NoteFontStyle.Label(s)));
+        foreach (var w in AppSettings.TabWidths) TabWidthCombo.Items.Add(new Choice<int>(w, w + " boşluk"));
         foreach (var c in NoteColors.All) DefColorCombo.Items.Add(new Choice<string>(c, NoteTheme.Label(c)));
         foreach (var o in NoteOpacity.Levels) DefOpacityCombo.Items.Add(new Choice<double>(o, "%" + (int)Math.Round(o * 100)));
 
@@ -62,6 +63,7 @@ public partial class SettingsWindow : Window
         FontSizeSlider.Value = s.FontSize;
         FontSizeText.Text = s.FontSize.ToString("0", CultureInfo.CurrentCulture);
         Select(FontStyleCombo, s.FontStyle);
+        Select(TabWidthCombo, s.TabWidth);
         Select(DefColorCombo, s.DefaultColor);
         Select(DefOpacityCombo, NoteOpacity.Levels.OrderBy(l => Math.Abs(l - s.DefaultOpacity)).First());
         DefWidthBox.Text = s.DefaultWidth.ToString("0", CultureInfo.InvariantCulture);
@@ -85,6 +87,12 @@ public partial class SettingsWindow : Window
             FontFamily = FontFamilyCombo.SelectedItem as string ?? s.FontFamily,
             FontStyle = Get<string>(FontStyleCombo) ?? s.FontStyle,
         });
+    }
+
+    private void TabWidth_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || TabWidthCombo.SelectedItem is not Choice<int> c) return;
+        _manager.UpdateSettings(s => s with { TabWidth = c.Value });
     }
 
     private void FontSize_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -2,6 +2,12 @@
 
 Kullanıcıya dönük sürüm notları. Ayrıntılı geliştirme kayıtları: `docs/DEGISIKLIKLER.md`.
 
+## [0.5.0] - 2026-12-01
+
+- Satır başında `- ` (ya da `1. `) yazıp boşluğa basınca satır hemen görsel listeye dönüşür; Enter yeni madde açar, Tab / Shift+Tab seviye değiştirir, hemen ardından Backspace / Ctrl+Z dönüşümü geri alır. Not yine Markdown olarak saklanır.
+- Tab artık varsayılan 4 boşluk girinti yazar; Ayarlar → "Tab girintisi" ile 2 / 4 / 8 seçilebilir. Eski notlardaki sekme karakterleri olduğu gibi kalır.
+- Not başlığında yalnızca kapat (X, notu gizler) düğmesi kaldı. Başlığa sağ tuş: Renk ve opaklık, Yeni not, Notu sil, Notu gizle, Ayarlar, Daralt / Genişlet.
+
 ## [0.4.0] - 2026-11-26
 
 - Ctrl+B artık yazarken de çalışır: seçim yokken kalın modunu açar/kapatır.

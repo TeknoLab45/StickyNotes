@@ -1,5 +1,10 @@
 ﻿# Değişiklikler (en yeni üstte)
 
+## 2026-12-01 — TEK-669 (ana: TEK-668) — WinVMAgent: canlı liste görünümü, Tab girintisi ayarı, başlık sağ tuş menüsü, sürüm 0.5.0
+
+- Liste satırları görsel madde imli/numaralı çiziliyor (kayıt biçimi Markdown, değişmedi). Tab girintisi ayarı (`tab_width`, 2/4/8, varsayılan 4). Başlık şeridinde yalnızca X; diğerleri başlık sağ tuş menüsünde.
+- Windows: build 0 uyarı/0 hata, test 204 geçti / 1 atlandı, `tools/ui-test/tek669.ps1` 49/49, `tek467.ps1` 16/16. Ayrıntı ve kısıtlar: `docs/NOT_DUZENLEYICI.md`.
+
 ## 2026-11-26 — TEK-467 — WinVMAgent: not düzenleyici, F2 başlık, Markdown, sürüm 0.4.0
 
 - Seçimsiz Ctrl+B yazma modu; F2 başlık (Memos'ta ilk satır `# Başlık`, başlıksız notta tarih); Markdown liste tuşları; Ctrl+Shift+V düz metin yapıştırma; liste (checklist) modu kaldırıldı, eski notlar metne çevriliyor.

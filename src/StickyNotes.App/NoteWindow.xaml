@@ -40,24 +40,14 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Üst şerit: çift tık = daralt/genişlet -->
+                <!-- Üst şerit: yalnızca kapat (gizle) düğmesi; çift tık = daralt/genişlet, sağ tık = not menüsü -->
                 <Border x:Name="StripBg" Grid.Row="0" CornerRadius="5,5,0,0">
-                    <DockPanel x:Name="Strip" LastChildFill="True" Background="Transparent" MouseLeftButtonDown="Strip_MouseLeftButtonDown">
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="2,0,0,0">
-                            <Button x:Name="ColorButton" Style="{StaticResource StripButton}" Content="&#xE790;" ToolTip="Renk ve opaklık"
-                                    Click="ColorButton_Click" AutomationProperties.AutomationId="ColorButton"/>
-                        </StackPanel>
+                    <DockPanel x:Name="Strip" LastChildFill="True" Background="Transparent" MouseLeftButtonDown="Strip_MouseLeftButtonDown"
+                               ContextMenuOpening="Strip_ContextMenuOpening">
+                        <DockPanel.ContextMenu>
+                            <ContextMenu/>
+                        </DockPanel.ContextMenu>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,2,0">
-                            <Button x:Name="NewButton" Style="{StaticResource StripButton}" Content="&#xE710;" ToolTip="Yeni not (Ctrl+N)"
-                                    Click="NewButton_Click" AutomationProperties.AutomationId="NewNoteButton"/>
-                            <Button x:Name="CollapseButton" Style="{StaticResource StripButton}" ToolTip="Daralt / genişlet"
-                                    Click="CollapseButton_Click" AutomationProperties.AutomationId="CollapseButton">
-                                <Button.Content>
-                                    <TextBlock x:Name="CollapseGlyph" Text="&#xE70E;" FontFamily="{StaticResource IconFont}"/>
-                                </Button.Content>
-                            </Button>
-                            <Button x:Name="DeleteButton" Style="{StaticResource StripButton}" Content="&#xE74D;" ToolTip="Çöpe at"
-                                    Click="DeleteButton_Click" AutomationProperties.AutomationId="DeleteButton"/>
                             <Button x:Name="HideButton" Style="{StaticResource StripButton}" Content="&#xE711;" ToolTip="Gizle"
                                     Click="HideButton_Click" AutomationProperties.AutomationId="HideButton"/>
                         </StackPanel>
@@ -80,7 +70,7 @@
                         <!-- Soluk başlık (yoksa tarih); F2 ile aynı yerde düzenlenir -->
                         <Grid>
                             <TextBlock x:Name="StripTitle" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="#80000000"
-                                       VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Margin="8,0,6,0" TextTrimming="CharacterEllipsis"
                                        AutomationProperties.AutomationId="StripTitle" Background="Transparent"/>
                             <TextBox x:Name="TitleEditor" Visibility="Collapsed" FontSize="12" FontWeight="SemiBold" MaxLength="200"
                                      VerticalAlignment="Center" Margin="4,0" Padding="0,1" Background="#B3FFFFFF"

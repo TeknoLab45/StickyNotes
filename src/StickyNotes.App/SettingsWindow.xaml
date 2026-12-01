@@ -31,7 +31,7 @@
         <TextBlock Style="{StaticResource Section}" Text="Yazı (tüm notlara anında uygulanır)" Margin="0,4,0,6"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             <TextBlock Style="{StaticResource Label}" Text="Yazı tipi"/>
             <ComboBox x:Name="FontFamilyCombo" Grid.Column="1" Grid.ColumnSpan="2" SelectionChanged="Font_Changed" AutomationProperties.AutomationId="FontFamilyCombo"/>
             <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Yazı boyutu (10–24)"/>
@@ -41,6 +41,8 @@
                        Foreground="{StaticResource InkBrush}" FontWeight="SemiBold" AutomationProperties.AutomationId="FontSizeText"/>
             <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Yazı stili"/>
             <ComboBox x:Name="FontStyleCombo" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" SelectionChanged="Font_Changed" AutomationProperties.AutomationId="FontStyleCombo"/>
+            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Tab girintisi"/>
+            <ComboBox x:Name="TabWidthCombo" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" SelectionChanged="TabWidth_Changed" AutomationProperties.AutomationId="TabWidthCombo"/>
         </Grid>
 
         <TextBlock Style="{StaticResource Section}" Text="Yeni notlar için varsayılan"/>
@@ -59,7 +61,7 @@
                      AutomationProperties.AutomationId="DefHeightBox"/>
         </Grid>
         <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0"
-                   Text="Notun renk menüsündeki &quot;Bu notu varsayılan yap&quot; da bu değerleri günceller."/>
+                   Text="Not başlığına sağ tık → Renk ve opaklık → &quot;Bu notu varsayılan yap&quot; da bu değerleri günceller."/>
 
         <TextBlock Style="{StaticResource Section}" Text="Global kısayollar"/>
         <Grid>

@@ -88,6 +88,22 @@ public static class RichText
         return Normalize(list, textLength);
     }
 
+    /// <summary>
+    /// Birden çok aralıkta aç/kapat: hepsi o türle kaplıysa hepsinden çıkarır, değilse hepsine ekler.
+    /// Aradaki karakterler (satır sonu, gizli liste işareti) sayılmaz.
+    /// </summary>
+    public static List<Mark> ToggleRanges(IReadOnlyList<Mark> marks, string type, IReadOnlyList<(int Start, int End)> ranges, int textLength)
+    {
+        var list = Normalize(marks, textLength);
+        var used = ranges.Where(r => r.Start < r.End).ToList();
+        var remove = used.Count > 0 && used.All(r => IsFullyMarked(list, type, r.Start, r.End));
+        foreach (var (start, end) in used)
+        {
+            if (IsFullyMarked(list, type, start, end) == remove) list = Toggle(list, type, start, end, textLength);
+        }
+        return list;
+    }
+
     /// <summary>[start,end) aralığını biçimsiz <paramref name="insert"/> ile değiştirir; dışarıda kalan biçimler korunur/kayar.</summary>
     public static (string Text, List<Mark> Marks) Replace(string text, IReadOnlyList<Mark> marks, int start, int end, string insert)
     {

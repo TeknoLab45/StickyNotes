@@ -19,12 +19,17 @@ public static class NoteFontStyle
 /// </summary>
 public sealed record AppSettings
 {
+    public const int DefaultTabWidth = 4;
+    public static readonly int[] TabWidths = { 2, 4, 8 };
     public const double MinFontSize = 10, MaxFontSize = 24;
     public const double MinNoteSize = 140, MaxNoteSize = 2000;
 
     public string FontFamily { get; init; } = "Segoe UI";
     public double FontSize { get; init; } = 14;
     public string FontStyle { get; init; } = NoteFontStyle.Normal;
+
+    /// <summary>Düz metinde Tab'ın yazdığı boşluk sayısı (liste girintisini etkilemez).</summary>
+    public int TabWidth { get; init; } = DefaultTabWidth;
 
     public string DefaultColor { get; init; } = NoteColors.Default;
     public double DefaultOpacity { get; init; } = 1.0;
@@ -42,6 +47,7 @@ public sealed record AppSettings
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? "Segoe UI" : FontFamily.Trim(),
         FontSize = double.IsNaN(FontSize) ? 14 : Math.Round(Math.Min(MaxFontSize, Math.Max(MinFontSize, FontSize))),
         FontStyle = NoteFontStyle.Normalize(FontStyle),
+        TabWidth = Array.IndexOf(TabWidths, TabWidth) >= 0 ? TabWidth : DefaultTabWidth,
         DefaultColor = NoteColors.Normalize(DefaultColor),
         DefaultOpacity = NoteOpacity.Normalize(DefaultOpacity),
         DefaultWidth = ClampSize(DefaultWidth, 260),
@@ -63,7 +69,7 @@ public sealed record AppSettings
     public Dictionary<string, string> ToPairs() => new()
     {
         ["font_family"] = FontFamily, ["font_size"] = D(FontSize), ["font_style"] = FontStyle,
-        ["default_color"] = DefaultColor, ["default_opacity"] = D(DefaultOpacity),
+        ["tab_width"] = D(TabWidth), ["default_color"] = DefaultColor, ["default_opacity"] = D(DefaultOpacity),
         ["default_width"] = D(DefaultWidth), ["default_height"] = D(DefaultHeight),
         ["hotkey_hide_all"] = HotkeyHideAll, ["hotkey_show_all"] = HotkeyShowAll,
         ["hotkey_explorer"] = HotkeyExplorer, ["hotkey_new_note"] = HotkeyNewNote,
@@ -79,6 +85,7 @@ public sealed record AppSettings
             FontFamily = S("font_family", d.FontFamily),
             FontSize = P(kv.GetValueOrDefault("font_size"), d.FontSize),
             FontStyle = S("font_style", d.FontStyle),
+            TabWidth = (int)P(kv.GetValueOrDefault("tab_width"), d.TabWidth),
             DefaultColor = S("default_color", d.DefaultColor),
             DefaultOpacity = P(kv.GetValueOrDefault("default_opacity"), d.DefaultOpacity),
             DefaultWidth = P(kv.GetValueOrDefault("default_width"), d.DefaultWidth),
