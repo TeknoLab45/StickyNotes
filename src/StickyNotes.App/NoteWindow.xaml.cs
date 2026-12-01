@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -22,6 +23,8 @@ public partial class NoteWindow : Window
     private double _expandedHeight = 260;   // GÖRÜNÜR not yüksekliği (gölge payı hariç)
     private bool _applyingCollapse;
     private bool _syncingEditor;   // düzenleyici belgesi kodla yazılırken TextChanged'i yok say
+    private bool _justConverted;   // son tuş "- " dönüşümü yaptı: Backspace dönüşümü geri alır
+    private int _tabWidth = AppSettings.DefaultTabWidth;
 
     /// <summary>Her kenarda gölge payı (px). Pencere = görünür not + 2*Pad; kaydedilen konum/boyut görünür dikdörtgendir.</summary>
     public const double Pad = 12;
@@ -76,10 +79,13 @@ public partial class NoteWindow : Window
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _manager.ShowExplorer(true)), Key.F, ModifierKeys.Control));
 
         LoadEditor();
+        if (FlushInput is null || EditorCore is null) AppLog.Error("WPF yazma kuyruğu metodu bulunamadı", null);
         TextEditor.TextChanged += Editor_TextChanged;
         DataObject.AddPastingHandler(TextEditor, Editor_Pasting);
         RegisterEditorCommands();
         TextEditor.PreviewKeyDown += Editor_PreviewKeyDown;
+        TextEditor.PreviewTextInput += (_, _) => { _justConverted = false; DeleteLineSpanningSelection(); };
+        TextEditor.PreviewMouseDown += (_, _) => _justConverted = false;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.F2 || Keyboard.Modifiers != ModifierKeys.None) return;
@@ -154,6 +160,7 @@ public partial class NoteWindow : Window
     /// <summary>Yazı tipi/boyutu/stili (tüm notlar için ortak). Anında uygulanır.</summary>
     public void ApplySettings(AppSettings s)
     {
+        _tabWidth = s.TabWidth;
         TextElement.SetFontFamily(BodyHost, new FontFamily(s.FontFamily));
         TextElement.SetFontSize(BodyHost, s.FontSize);
         TextElement.SetFontWeight(BodyHost, s.FontStyle == NoteFontStyle.Bold ? FontWeights.Bold : FontWeights.Normal);
@@ -338,24 +345,69 @@ public partial class NoteWindow : Window
         return (text, marks, RichTextMapper.GetOffset(doc, TextEditor.Selection.Start), RichTextMapper.GetOffset(doc, TextEditor.Selection.End));
     }
 
-    /// <summary>Belgeyi verilen metin/biçimle yeniden yazar (tek geri alma adımı) ve seçimi ayarlar.</summary>
-    private void Rewrite(string text, System.Collections.Generic.IReadOnlyList<Mark> marks, int selStart, int selEnd)
+    /// <summary>Belgeyi verilen metin/biçime getirir (tek geri alma adımı) ve seçimi ayarlar.</summary>
+    private void Rewrite(string text, System.Collections.Generic.IReadOnlyList<Mark> marks, int selStart, int selEnd, int convertLine = -1)
     {
         var doc = TextEditor.Document;
         TextEditor.BeginChange();
         _syncingEditor = true;
-        try { RichTextMapper.Write(doc, text, marks); }
+        try
+        {
+            RichTextMapper.Update(doc, text, marks, convertLine);
+            TextEditor.Selection.Select(RichTextMapper.GetPointer(doc, selStart), RichTextMapper.GetPointer(doc, selEnd));
+        }
         finally
         {
             TextEditor.EndChange();
             _syncingEditor = false;
         }
-        TextEditor.Selection.Select(RichTextMapper.GetPointer(doc, selStart), RichTextMapper.GetPointer(doc, selEnd));
-        Vm.SetRich(text, marks);
+        var read = RichTextMapper.Read(doc);
+        Vm.SetRich(read.Text, read.Marks);
+    }
+
+    private void Apply(TextEdit edit) => Rewrite(edit.Text, edit.Marks, edit.Start, edit.End);
+
+    /// <summary>Seçimin başının bulunduğu satır.</summary>
+    private RichTextMapper.Line? CaretLine()
+    {
+        var offset = RichTextMapper.GetOffset(TextEditor.Document, TextEditor.Selection.Start);
+        foreach (var line in RichTextMapper.Lines(TextEditor.Document))
+            if (offset <= line.End) return line;
+        return null;
+    }
+
+    private bool SpansLines()
+    {
+        if (TextEditor.Selection.IsEmpty) return false;
+        var (text, _, start, end) = EditorState();
+        return text[start..end].Contains('\n');
+    }
+
+    /// <summary>
+    /// Birden çok satıra yayılan seçimi metin üzerinden siler (RichTextBox'ın liste bloklarını kendi birleştirmesine
+    /// bırakılmaz). Silme yapıldıysa true.
+    /// </summary>
+    private bool DeleteLineSpanningSelection()
+    {
+        if (Vm.IsReadOnly || !SpansLines()) return false;
+        DeleteSelection();
+        return true;
+    }
+
+    private void DeleteSelection()
+    {
+        if (TextEditor.Selection.IsEmpty) return;
+        var (text, marks, start, end) = EditorState();
+        (start, end) = MarkdownList.WithMarker(text, start, end, wholeLineOnly: true);
+        var (newText, newMarks) = RichText.Replace(text, marks, start, end, "");
+        Rewrite(newText, newMarks, start, start);
     }
 
     /// <summary>Panodaki metni biçimsiz yapıştırır (imleçteki kalın modu da uygulanmaz).</summary>
-    private void PastePlain()
+    private void PastePlain() => Paste(keepCaretFormat: false);
+
+    /// <summary>Yalnızca düz metin yapıştırılır; liste satırları liste olarak görünür.</summary>
+    private void Paste(bool keepCaretFormat)
     {
         if (Vm.IsReadOnly) return;
         string clip;
@@ -363,54 +415,171 @@ public partial class NoteWindow : Window
         catch (ExternalException ex) { AppLog.Error("Pano okunamadı", ex); return; }
         if (clip.Length == 0) return;
         var insert = RichText.NormalizeNewlines(clip);
+        var bold = keepCaretFormat && IsCaretBold();
         var (text, marks, start, end) = EditorState();
-        var (newText, newMarks) = RichText.Replace(text, marks, start, end, insert);
-        Rewrite(newText, newMarks, start + insert.Length, start + insert.Length);
+        var edit = MarkdownList.Paste(text, marks, start, end, insert);
+        if (bold)
+        {
+            var added = new System.Collections.Generic.List<Mark>(edit.Marks) { new(MarkTypes.Bold, edit.Start - insert.Length, edit.Start) };
+            edit = edit with { Marks = RichText.Normalize(added, edit.Text.Length) };
+        }
+        Apply(edit);
+        ScrollToCaret();
+    }
+
+    /// <summary>Panoya Markdown metni yazılır: liste işaretleri korunur.</summary>
+    private void CopySelection(bool cut)
+    {
+        if (TextEditor.Selection.IsEmpty) return;
+        var (text, _, start, end) = EditorState();
+        var range = MarkdownList.WithMarker(text, start, end);
+        try { Clipboard.SetDataObject(new DataObject(DataFormats.UnicodeText, text[range.Start..range.End].Replace("\n", "\r\n")), true); }
+        catch (ExternalException ex) { AppLog.Error("Panoya yazılamadı", ex); return; }
+        if (cut && !Vm.IsReadOnly) DeleteSelection();
     }
 
     private void Editor_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var mods = Keyboard.Modifiers;
-        if (e.Key == Key.V && mods == (ModifierKeys.Control | ModifierKeys.Shift))
+        var key = e.Key;
+        if (key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl) return;
+        var justConverted = _justConverted;
+        _justConverted = false;
+        if (key is Key.Space or Key.Enter or Key.Tab or Key.Back or Key.Delete || mods.HasFlag(ModifierKeys.Control)) FlushTyping();
+
+        if (key == Key.V && mods == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             PastePlain();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && mods == ModifierKeys.None) e.Handled = ContinueList();
-        else if (e.Key == Key.Tab && !Vm.IsReadOnly && (mods == ModifierKeys.None || mods == ModifierKeys.Shift))
+        else if (Vm.IsReadOnly) return;
+        else if (key == Key.Space && (mods == ModifierKeys.None || mods == ModifierKeys.Shift))
+        {
+            DeleteLineSpanningSelection();
+            e.Handled = ConvertToList();
+        }
+        else if (key == Key.Enter && (mods == ModifierKeys.None || mods == ModifierKeys.Shift))
+        {
+            e.Handled = ContinueList();
+        }
+        else if (key == Key.Tab && (mods == ModifierKeys.None || mods == ModifierKeys.Shift))
         {
             IndentLines(outdent: mods == ModifierKeys.Shift);
             e.Handled = true;
         }
+        else if (key is Key.Back or Key.Delete && (mods & ~(ModifierKeys.Control | ModifierKeys.Shift)) == 0)
+        {
+            if (key == Key.Delete && mods == ModifierKeys.Shift) return;   // kes
+            // Dönüşümden hemen sonra Backspace: yazılan "- " geri gelir.
+            if (key == Key.Back && justConverted && TextEditor.CanUndo)
+            {
+                TextEditor.Undo();
+                e.Handled = true;
+            }
+            else if (!TextEditor.Selection.IsEmpty) e.Handled = DeleteLineSpanningSelection();
+            else e.Handled = key == Key.Back ? BackspaceAtLineStart() : DeleteAtLineEnd();
+        }
     }
 
-    /// <summary>Liste maddesinde Enter: yeni madde açar; boş maddede işareti silip listeden çıkar.</summary>
-    private bool ContinueList()
+    /// <summary>
+    /// RichTextBox yazılan karakterleri kuyruğa alıp sonra belgeye işler; hızlı yazarken Boşluk/Enter geldiğinde "-" henüz
+    /// belgede olmayabilir. Kuyruğu hemen boşaltan genel bir API yok, WPF'in iç metodu çağrılır (bulunamazsa günlüğe yazılır).
+    /// </summary>
+    private void FlushTyping()
     {
-        if (Vm.IsReadOnly || !TextEditor.Selection.IsEmpty) return false;
-        var (text, marks, caret, _) = EditorState();
-        var lineStart = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
-        var lineEnd = text.IndexOf('\n', caret);
-        if (lineEnd < 0) lineEnd = text.Length;
-        var item = MarkdownList.Parse(text[lineStart..lineEnd]);
-        if (item == null || caret - lineStart < item.PrefixLength) return false;
+        if (FlushInput is null || EditorCore is null) return;
+        FlushInput.Invoke(null, new[] { EditorCore.GetValue(TextEditor) });
+    }
+
+    private static readonly MethodInfo? FlushInput = typeof(TextElement).Assembly
+        .GetType("System.Windows.Documents.TextEditorTyping")?
+        .GetMethod("_FlushPendingInputItems", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+
+    private static readonly PropertyInfo? EditorCore = typeof(System.Windows.Controls.Primitives.TextBoxBase)
+        .GetProperty("TextEditor", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>Satır başındaki "-" ya da "1." sonrasında boşluk: satır görsel listeye dönüşür.</summary>
+    private bool ConvertToList()
+    {
+        if (!TextEditor.Selection.IsEmpty || CaretLine() is not { } line || line.Prefix.Length > 0) return false;
+        var (text, _, caret, _) = EditorState();
+        if (!MarkdownList.IsTrigger(text[line.Start..caret])) return false;
 
         var bold = IsCaretBold();
-        if (item.IsEmpty)
-        {
-            var (newText, newMarks) = RichText.Replace(text, marks, lineStart, lineEnd, "");
-            Rewrite(newText, newMarks, lineStart, lineStart);
-        }
-        else
-        {
-            var insert = "\n" + item.NextPrefix;
-            var (newText, newMarks) = RichText.Replace(text, marks, caret, caret, insert);
-            Rewrite(newText, newMarks, caret + insert.Length, caret + insert.Length);
-        }
-        // Yazarken kalın modu yeni satırda da sürer.
+        // Önce boşluk yazılır, sonra ayrı adımda dönüştürülür: Ctrl+Z / Backspace yalnızca dönüşümü geri alır.
+        TextEditor.Selection.Text = " ";
+        var after = TextEditor.Selection.End;
+        TextEditor.Selection.Select(after, after);
+        var (withSpace, spaceMarks) = RichTextMapper.Read(TextEditor.Document);
+        var index = withSpace[..line.Start].Split('\n').Length - 1;
+        Rewrite(withSpace, spaceMarks, caret + 1, caret + 1, convertLine: index);
+        KeepBold(bold);
+        _justConverted = true;
+        return true;
+    }
+
+    /// <summary>Liste maddesinde Enter: yeni madde açar; boş maddede dışarı alır ya da listeden çıkar.</summary>
+    private bool ContinueList()
+    {
+        DeleteLineSpanningSelection();
+        if (CaretLine() is not { } line || line.Prefix.Length == 0) return false;
+        var bold = IsCaretBold();
+        if (!TextEditor.Selection.IsEmpty) DeleteSelection();
+        var (text, marks, caret, _) = EditorState();
+        if (MarkdownList.Enter(text, marks, caret) is not { } edit) return false;
+        Apply(edit);
+        KeepBold(bold);   // yazarken kalın modu yeni satırda da sürer
+        ScrollToCaret();
+        return true;
+    }
+
+    private void KeepBold(bool bold)
+    {
         if (bold != IsCaretBold())
             TextEditor.Selection.ApplyPropertyValue(TextElement.FontWeightProperty, bold ? FontWeights.Bold : FontWeights.Normal);
-        ScrollToCaret();
+    }
+
+    /// <summary>Madde başında Backspace: bir düzey dışarı, en dışta düz satır. Liste komşusuyla birleşme metin üzerinden yapılır.</summary>
+    private bool BackspaceAtLineStart()
+    {
+        var doc = TextEditor.Document;
+        var caret = RichTextMapper.GetOffset(doc, TextEditor.CaretPosition);
+        var lines = RichTextMapper.Lines(doc);
+        var i = lines.FindIndex(l => caret <= l.End);
+        if (i < 0 || caret > lines[i].ContentStart) return false;
+        var line = lines[i];
+        var (text, marks) = RichTextMapper.Read(doc);
+
+        if (line.Prefix.Length > 0)
+        {
+            if (MarkdownList.MarkerOf(line.Prefix) is { Column: > 0 } && MarkdownList.Outdent(text, marks, caret, caret) is { } edit)
+            {
+                Apply(edit);
+                return true;
+            }
+            var (t, m) = RichText.Replace(text, marks, line.Start, line.ContentStart, "");
+            Rewrite(t, m, line.Start, line.Start);
+            return true;
+        }
+        if (i == 0 || lines[i - 1].Prefix.Length == 0) return false;
+        var (joined, joinedMarks) = RichText.Replace(text, marks, line.Start - 1, line.Start, "");
+        Rewrite(joined, joinedMarks, line.Start - 1, line.Start - 1);
+        return true;
+    }
+
+    /// <summary>Satır sonunda Delete: sonraki satır (gizli işareti atılarak) bu satıra katılır.</summary>
+    private bool DeleteAtLineEnd()
+    {
+        var doc = TextEditor.Document;
+        var caret = RichTextMapper.GetOffset(doc, TextEditor.CaretPosition);
+        var lines = RichTextMapper.Lines(doc);
+        var i = lines.FindIndex(l => caret <= l.End);
+        if (i < 0 || i + 1 >= lines.Count || caret < lines[i].End) return false;
+        var next = lines[i + 1];
+        if (lines[i].Prefix.Length == 0 && next.Prefix.Length == 0) return false;
+        var (text, marks) = RichTextMapper.Read(doc);
+        var (t, m) = RichText.Replace(text, marks, caret, next.ContentStart, "");
+        Rewrite(t, m, caret, caret);
         return true;
     }
 
@@ -422,43 +591,38 @@ public partial class NoteWindow : Window
         else if (r.Top < 0) TextEditor.ScrollToVerticalOffset(TextEditor.VerticalOffset + r.Top);
     }
 
-    /// <summary>Tab / Shift+Tab: liste satırlarını içeri/dışarı alır. Liste dışında Tab sekme karakteri yazar.</summary>
+    /// <summary>
+    /// Tab / Shift+Tab: liste satırlarında düzey değiştirir. Liste dışında Tab ayardaki sayıda boşluk yazar
+    /// (RichTextBox'ın sekme genişliği değiştirilemez), Shift+Tab satır başından o kadar boşluk (ya da bir sekme) siler.
+    /// </summary>
     private void IndentLines(bool outdent)
     {
         var (text, marks, start, end) = EditorState();
-        var lines = new System.Collections.Generic.List<int>();   // seçimin değdiği liste satırlarının başlangıçları
-        for (var at = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1; at <= end;)
+        var inList = SpansLines() || CaretLine() is { Prefix.Length: > 0 };
+        var edit = !inList ? null
+            : outdent ? MarkdownList.Outdent(text, marks, start, end)
+            : MarkdownList.Indent(text, marks, start, end);
+        if (edit != null)
         {
-            var stop = text.IndexOf('\n', at);
-            if (stop < 0) stop = text.Length;
-            if (MarkdownList.Parse(text[at..stop]) != null) lines.Add(at);
-            at = stop + 1;
-        }
-
-        if (lines.Count == 0)
-        {
-            if (outdent) return;
-            var (t, m) = RichText.Replace(text, marks, start, end, "\t");
-            Rewrite(t, m, start + 1, start + 1);
+            if (edit.Text != text) Apply(edit);
             return;
         }
 
-        var newText = text;
-        var newMarks = marks;
-        var newStart = start;
-        var newEnd = end;
-        for (var i = lines.Count - 1; i >= 0; i--)   // sondan başa: önceki ofsetler kaymaz
+        if (!outdent)
         {
-            var at = lines[i];
-            var remove = outdent ? MarkdownList.OutdentLength(newText[at..]) : 0;
-            var insert = outdent ? "" : MarkdownList.Indent;
-            if (outdent && remove == 0) continue;
-            (newText, newMarks) = RichText.Replace(newText, newMarks, at, at + remove, insert);
-            var delta = insert.Length - remove;
-            if (newStart >= at) newStart = Math.Max(at, newStart + delta);
-            if (newEnd >= at) newEnd = Math.Max(at, newEnd + delta);
+            var spaces = new string(' ', _tabWidth);
+            var (t, m) = RichText.Replace(text, marks, start, end, spaces);
+            Rewrite(t, m, start + spaces.Length, start + spaces.Length);
+            return;
         }
-        if (newText != text) Rewrite(newText, newMarks, newStart, newEnd);
+
+        var at = MarkdownList.LineAt(text, start).Start;
+        var remove = 0;
+        if (at < text.Length && text[at] == '\t') remove = 1;
+        else while (remove < _tabWidth && at + remove < text.Length && text[at + remove] == ' ') remove++;
+        if (remove == 0) return;
+        var (cut, cutMarks) = RichText.Replace(text, marks, at, at + remove, "");
+        Rewrite(cut, cutMarks, Math.Max(at, start - remove), Math.Max(at, end - remove));
     }
 
     private void MenuPastePlain_Click(object sender, RoutedEventArgs e) => PastePlain();
@@ -466,6 +630,15 @@ public partial class NoteWindow : Window
     /// <summary>Ctrl+B / Ctrl+U bizim biçim mantığımızı çalıştırır; desteklenmeyen RichTextBox komutları engellenir.</summary>
     private void RegisterEditorCommands()
     {
+        TextEditor.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy,
+            (_, e) => { CopySelection(cut: false); e.Handled = true; },
+            (_, e) => { e.CanExecute = !TextEditor.Selection.IsEmpty; e.Handled = true; }));
+        TextEditor.CommandBindings.Add(new CommandBinding(ApplicationCommands.Cut,
+            (_, e) => { CopySelection(cut: true); e.Handled = true; },
+            (_, e) => { e.CanExecute = !Vm.IsReadOnly && !TextEditor.Selection.IsEmpty; e.Handled = true; }));
+        TextEditor.CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste,
+            (_, e) => { Paste(keepCaretFormat: true); e.Handled = true; },
+            (_, e) => { e.CanExecute = !Vm.IsReadOnly && Clipboard.ContainsText(); e.Handled = true; }));
         TextEditor.CommandBindings.Add(new CommandBinding(EditingCommands.ToggleBold,
             (_, e) => { ToggleBold(); e.Handled = true; }));
         TextEditor.CommandBindings.Add(new CommandBinding(EditingCommands.ToggleUnderline,
@@ -493,7 +666,20 @@ public partial class NoteWindow : Window
     {
         if (Vm.IsReadOnly || TextEditor.Selection.IsEmpty) return;
         var (text, marks, start, end) = EditorState();
-        Rewrite(text, RichText.Toggle(marks, type, start, end, text.Length), start, end);
+        Rewrite(text, RichText.ToggleRanges(marks, type, SelectedContent(start, end), text.Length), start, end);
+    }
+
+    /// <summary>Seçimin satır satır yazı aralıkları (satır sonları ve gizli liste işaretleri hariç).</summary>
+    private System.Collections.Generic.List<(int Start, int End)> SelectedContent(int start, int end)
+    {
+        var result = new System.Collections.Generic.List<(int Start, int End)>();
+        foreach (var line in RichTextMapper.Lines(TextEditor.Document))
+        {
+            var a = Math.Max(start, line.ContentStart);
+            var b = Math.Min(end, line.End);
+            if (a < b) result.Add((a, b));
+        }
+        return result;
     }
 
     private void EditorMenu_Opened(object sender, RoutedEventArgs e)
@@ -514,9 +700,11 @@ public partial class NoteWindow : Window
         var (text, marks) = RichTextMapper.Read(doc);
         var start = RichTextMapper.GetOffset(doc, TextEditor.Selection.Start);
         var end = RichTextMapper.GetOffset(doc, TextEditor.Selection.End);
-        MenuBold.IsChecked = RichText.IsFullyMarked(marks, MarkTypes.Bold, start, end);
-        MenuUnderline.IsChecked = RichText.IsFullyMarked(marks, MarkTypes.Underline, start, end);
-        MenuStrike.IsChecked = RichText.IsFullyMarked(marks, MarkTypes.Strike, start, end);
+        var ranges = SelectedContent(start, end);
+        bool All(string type) => ranges.Count > 0 && ranges.TrueForAll(x => RichText.IsFullyMarked(marks, type, x.Start, x.End));
+        MenuBold.IsChecked = All(MarkTypes.Bold);
+        MenuUnderline.IsChecked = All(MarkTypes.Underline);
+        MenuStrike.IsChecked = All(MarkTypes.Strike);
     }
 
     private void MenuBold_Click(object sender, RoutedEventArgs e) => ToggleBold();
@@ -599,22 +787,39 @@ public partial class NoteWindow : Window
             StripBg.CornerRadius = new CornerRadius(5, 5, 0, 0);
             _expandedHeight = target;
         }
-        CollapseGlyph.Text = collapsed ? "" : "";
-        CollapseButton.ToolTip = collapsed ? "Genişlet" : "Daralt";
         if (!collapsed) Dispatcher.BeginInvoke(FocusBody, DispatcherPriority.Input);
     }
 
-    private void CollapseButton_Click(object sender, RoutedEventArgs e) => ToggleCollapsed();
-
-    private void NewButton_Click(object sender, RoutedEventArgs e) => _manager.NewNote();
-
     private void HideButton_Click(object sender, RoutedEventArgs e) => HideNote();
 
-    private void DeleteButton_Click(object sender, RoutedEventArgs e) => _manager.DeleteNote(Vm.Id);
+    // ---------- Başlık şeridi sağ tuş menüsü ----------
 
-    private void ColorButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Menü her açılışta baştan kurulur (seçili renk/opaklık ve daraltma durumu güncel olsun).</summary>
+    private void Strip_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = ColorButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = Strip.ContextMenu!;
+        menu.Items.Clear();
+        menu.Items.Add(ColorMenu());
+        menu.Items.Add(Item("Yeni not", "MenuNewNote", _manager.NewNote, "Ctrl+N"));
+        menu.Items.Add(Item("Notu sil", "MenuDeleteNote", () => _manager.DeleteNote(Vm.Id)));
+        menu.Items.Add(Item("Notu gizle", "MenuHideNote", HideNote));
+        menu.Items.Add(Item("Ayarlar", "MenuSettings", _manager.ShowSettings));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item(Vm.IsCollapsed ? "Genişlet" : "Daralt", "MenuCollapse", ToggleCollapsed, "Çift tık"));
+    }
+
+    private static MenuItem Item(string header, string automationId, Action run, string gesture = "")
+    {
+        var item = new MenuItem { Header = header, InputGestureText = gesture };
+        AutomationProperties.SetAutomationId(item, automationId);
+        item.Click += (_, _) => run();
+        return item;
+    }
+
+    private MenuItem ColorMenu()
+    {
+        var menu = new MenuItem { Header = "Renk ve opaklık" };
+        AutomationProperties.SetAutomationId(menu, "MenuColor");
         foreach (var c in NoteColors.All)
         {
             var color = c;
@@ -646,11 +851,8 @@ public partial class NoteWindow : Window
         }
         menu.Items.Add(opMenu);
         menu.Items.Add(new Separator());
-        var def = new MenuItem { Header = "Bu notu varsayılan yap" };
-        AutomationProperties.SetAutomationId(def, "MakeDefaultMenu");
-        def.Click += (_, _) => _manager.MakeDefault(this);
-        menu.Items.Add(def);
-        menu.IsOpen = true;
+        menu.Items.Add(Item("Bu notu varsayılan yap", "MakeDefaultMenu", () => _manager.MakeDefault(this)));
+        return menu;
     }
 
 }

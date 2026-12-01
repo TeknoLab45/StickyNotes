@@ -4,12 +4,12 @@
 - Başlatınca tray'de ikon belirir (gizli simgeler okunun altında olabilir). İlk açılışta boş bir not açılır.
 - **Tray**: çift tık = yeni not. Sağ tık menüsü (temalı): Yeni not, Tüm notları göster, Tüm notları gizle, Explorer, Ayarlar…, Tüm notları opak yap, Çöp kutusu, Çıkış.
 - **Not penceresi**: çerçevesiz, saydam pencere + yumuşak gölge, her zaman üstte; üst şeritten sürüklenir. Boyutlandırma: görünür kenarın hemen dışındaki 12 px gölge payından ya da sağ-alt tutamaçtan.
-- **Biçim**: **Ctrl+B** kalın (seçim yoksa yazarken kalın modu aç/kapat), **Ctrl+U** altı çizili; **üstü çizili** yalnızca sağ tık menüsünde. Altı/üstü çizili seçim ister. Biçim not içinde saklanır (`docs/BICIMLENDIRME.md`).
-- **Başlık (F2), Markdown listeleri, düz metin yapıştırma (Ctrl+Shift+V)**: `docs/NOT_DUZENLEYICI.md`.
+- **Biçim**: **Ctrl+B** kalın (seçim yoksa yazarken kalın modu aç/kapat), **Ctrl+U** altı çizili; **üstü çizili** yalnızca metin sağ tık menüsünde. Altı/üstü çizili seçim ister. Biçim not içinde saklanır (`docs/BICIMLENDIRME.md`).
+- **Başlık (F2), listeler, Tab girintisi, düz metin yapıştırma (Ctrl+Shift+V)**: `docs/NOT_DUZENLEYICI.md`.
   Kısıtlar: italik/renk/boyut/hizalama yok (Ctrl+I, Ctrl+E, Ctrl+], Ctrl+Shift+L bir şey yapmaz). Biçimi ya da başlığı bilmeyen eski sürümle düzenlenen not bunları kaybeder (metin korunur); tüm PC'ler aynı sürüme güncellenmeli.
-  Şerit (soluk başlık; yoksa oluşturma tarihi): renk+opaklık menüsü · **+ yeni not** · daralt/genişlet · çöpe at · gizle.
-- **Opaklık**: renk düğmesinin menüsünde "Opaklık ▸" alt menüsü: %100'den %20'ye 10'ar adım; her notun ayarı ayrı ve kalıcıdır (`notes.opacity`). Fare notun üzerindeyken ya da not odaktayken %100, ayrılınca seçili değere döner. Tray: "Tüm notları opak yap". Ctrl+F: Explorer arama kutusuna gider.
-- **Daralt/genişlet**: şeride çift tık ya da şeritteki ok düğmesi. Daraltılınca yalnızca başlık satırı kalır; tekrar tıklayınca eski boyuta döner. Durum SQLite'a (`window_state.collapsed`, `expanded_height`) yazılır, yeniden açılışta korunur.
+  Şerit (soluk başlık; yoksa oluşturma tarihi): yalnızca **X** (gizle). **Sağ tık** menüsü: Renk ve opaklık, Yeni not, Notu sil, Notu gizle, Ayarlar, Daralt/Genişlet.
+- **Opaklık**: başlık sağ tık → Renk ve opaklık → "Opaklık ▸" alt menüsü: %100'den %20'ye 10'ar adım; her notun ayarı ayrı ve kalıcıdır (`notes.opacity`). Fare notun üzerindeyken ya da not odaktayken %100, ayrılınca seçili değere döner. Tray: "Tüm notları opak yap". Ctrl+F: Explorer arama kutusuna gider.
+- **Daralt/genişlet**: şeride çift tık ya da başlık sağ tık menüsü. Daraltılınca yalnızca başlık satırı kalır; tekrar tıklayınca eski boyuta döner. Durum SQLite'a (`window_state.collapsed`, `expanded_height`) yazılır, yeniden açılışta korunur.
 - **Tema**: tüm pencereler `src/StickyNotes.App/Themes/Theme.xaml` içindeki ortak stilleri kullanır (tek tema; seçici yok). Kalıcı sil / Çöpü boşalt onayları temalı özel diyalogdur (Enter/Esc = Vazgeç).
 - **Explorer** (Alt+X): Notlar / Çöp sekmeleri, arama kutusu (düz metinde, büyük/küçük harf duyarsız; Ctrl+F), sekme rozetlerinde sayılar ("Notlar 6 · Çöp 3"), sıralama (son düzenlenen / oluşturma), renk filtresi noktaları. Satır = renk, başlık (yoksa oluşturma tarihi), soluk içerik önizlemesi, göreli tarih ("bugün 18:05").
   Çift tık notu açar. Çöpte: Geri al, Kalıcı sil, Çöpü boşalt (onay sorar; Memos ile eşlenen not Memos'tan da silinir, aşağıya bakın).
@@ -17,8 +17,8 @@
   Başka program aynı kısayolu tutuyorsa uygulama çökmez; `app.log`'a yazar ve tray'de tek seferlik uyarı gösterir. Not penceresi odaktayken ayrıca Ctrl+N yeni not, Ctrl+F Explorer araması.
 - **Kenara yapışma**: sürükleme ve boyutlandırmada görünür not kenarı çalışma alanı kenarına ≤ 12 px (DPI ile ölçeklenir) yaklaşınca oturur; not çalışma alanı dışına çıkamaz. Açılışta konum geri yüklenirken de uygulanır. (Windows'un kendi Aero Snap'i bu pencerelerde kapalıdır.)
 - **Ayarlar** (tray → Ayarlar…, değişiklikler anında uygulanır, bu PC'ye özeldir — SQLite `settings` tablosu, senkronizasyona girmez):
-  yazı tipi / boyutu (10–24) / stili (normal-kalın-italik) → TÜM notlara anında; renk, opaklık, boyut (varsayılan 260×260) → yalnızca YENİ notlar için varsayılan; 4 global kısayol.
-  Not menüsünde (renk düğmesi) "Bu notu varsayılan yap" o notun renk/opaklık/boyutunu varsayılan yapar.
+  yazı tipi / boyutu (10–24) / stili (normal-kalın-italik), Tab girintisi (2/4/8) → TÜM notlara anında; renk, opaklık, boyut (varsayılan 260×260) → yalnızca YENİ notlar için varsayılan; 4 global kısayol.
+  Başlık sağ tık → Renk ve opaklık → "Bu notu varsayılan yap" o notun renk/opaklık/boyutunu varsayılan yapar.
 - Pencere konumu/boyutu/açık-gizli durumu ve içerik kaydedilir; yeniden açılışta geri gelir.
 
 ## Memos eşitleme (TEK-168)
@@ -79,6 +79,6 @@ Gereksinim: .NET SDK 10 (net10.0-windows). İkonu yeniden üretmek için `tools/
 Yerel derleme (Windows, Inno Setup 6): `iscc /DAppVersion=0.3.0 /DPublishDir=<dist\win-x64 tam yol> installer\StickyNotes.iss` → `installer\Output\`.
 
 ## Test verisi ve elle UI testi
-`dotnet run --project tools/seed -- <data-dir> [adet] [opaque]` gerçekçi test notları yazar (`--dump <data-dir>` kayıtlı opaklıkları listeler). `StickyNotes.exe --show-tray-menu` tray menüsünü ekranda açar. Memos: `tools/ui-test/tek166.ps1` (Docker Memos ve `MEMOS_TEST_URL`/`MEMOS_TEST_TOKEN`/`MEMOS_TEST_SPACE` gerekir; Ayarlar'ı tray'den açın). Senaryolar: `tools/ui-test/tek150a/b/d/e.ps1`, `tek151a/b/c/d.ps1`, biçim için `tek152.ps1` (+`lib150.ps1`, `backdrop.ps1`, `holdkey.ps1` = başka programın kısayolu tutmasını taklit eder). RichTextBox'a yazmak için `Set-Editor` (ui.ps1) kullanılır. `--dump` tür, pencere durumu ve ayarları da yazar; `--content <data-dir>` son notun içerik JSON'unu yazar. TEK-467 senaryosu: `tek467.ps1` (`ui.ps1` + `lib150.ps1` ile).
+`dotnet run --project tools/seed -- <data-dir> [adet] [opaque]` gerçekçi test notları yazar (`--dump <data-dir>` kayıtlı opaklıkları listeler). `StickyNotes.exe --show-tray-menu` tray menüsünü ekranda açar. Memos: `tools/ui-test/tek166.ps1` (Docker Memos ve `MEMOS_TEST_URL`/`MEMOS_TEST_TOKEN`/`MEMOS_TEST_SPACE` gerekir; Ayarlar'ı tray'den açın). Senaryolar: `tools/ui-test/tek150a/b/d/e.ps1`, `tek151a/b/c/d.ps1`, biçim için `tek152.ps1` (+`lib150.ps1`, `backdrop.ps1`, `holdkey.ps1` = başka programın kısayolu tutmasını taklit eder). RichTextBox'a yazmak için `Set-Editor` (ui.ps1) kullanılır. `--dump` tür, pencere durumu ve ayarları da yazar; `--content <data-dir>` son notun içerik JSON'unu yazar. TEK-467 senaryosu: `tek467.ps1`, TEK-669: `tek669.ps1` (`ui.ps1` + `lib150.ps1` ile). `--edited <data-dir>` son notun `edited_at` değerini yazar.
 
 `tools/ui-test/ui.ps1` UI Automation + SendKeys yardımcılarını içerir (ekran görüntüleri `SHOT_DIR` ortam değişkenindeki klasöre, yoksa temp klasörüne yazılır) (`run.sh <senaryo.ps1>` ile yüklenir).

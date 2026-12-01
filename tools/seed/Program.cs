@@ -22,6 +22,12 @@ if (args.Length > 1 && args[0] == "--content")
     Console.WriteLine(new NoteRepository(Path.Combine(args[1], "notes.db")).ListActive().First().Content);
     return;
 }
+if (args.Length > 1 && args[0] == "--edited")
+{
+    // En son düzenlenen notun edited_at değeri (aç-kaydet döngüsü testi).
+    Console.WriteLine(new NoteRepository(Path.Combine(args[1], "notes.db")).ListActive().First().EditedAt.ToString("O"));
+    return;
+}
 var dir = args.Length > 0 ? args[0] : "seed-data";
 var count = args.Length > 1 ? int.Parse(args[1]) : 8;
 Directory.CreateDirectory(dir);
