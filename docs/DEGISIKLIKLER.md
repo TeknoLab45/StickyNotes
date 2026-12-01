@@ -4,6 +4,7 @@
 
 - Liste satırları görsel madde imli/numaralı çiziliyor (kayıt biçimi Markdown, değişmedi). Tab girintisi ayarı (`tab_width`, 2/4/8, varsayılan 4). Başlık şeridinde yalnızca X; diğerleri başlık sağ tuş menüsünde.
 - Windows: build 0 uyarı/0 hata, test 204 geçti / 1 atlandı, `tools/ui-test/tek669.ps1` 49/49, `tek467.ps1` 16/16. Ayrıntı ve kısıtlar: `docs/NOT_DUZENLEYICI.md`.
+- Kullanıcı izniyle `main`'e `--no-ff` merge ve `v0.5.0` tag'i (TEK-670, Coder). Merge sonrası main içeriği test edilen dalla aynı; Windows testleri yeniden koşulmadı.
 
 ## 2026-11-26 — TEK-467 — WinVMAgent: not düzenleyici, F2 başlık, Markdown, sürüm 0.4.0
 
