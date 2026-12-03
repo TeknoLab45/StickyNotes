@@ -17,6 +17,8 @@ public partial class AboutWindow : Window
         VersionText.Text = "Sürüm " + version;
     }
 
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
     private void Email_Navigate(object sender, RequestNavigateEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }

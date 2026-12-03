@@ -28,7 +28,7 @@
                         <Run Text="E-posta: "/><Hyperlink NavigateUri="mailto:activ45@hotmail.com" RequestNavigate="Email_Navigate"
                                                           AutomationProperties.AutomationId="AboutEmail">activ45@hotmail.com</Hyperlink>
                     </TextBlock>
-                    <Button Content="Kapat" MinWidth="90" HorizontalAlignment="Right" Margin="0,18,0,0" IsDefault="True" IsCancel="True"
+                    <Button Content="Kapat" MinWidth="90" HorizontalAlignment="Right" Margin="0,18,0,0" IsDefault="True" IsCancel="True" Click="Close_Click"
                             AutomationProperties.AutomationId="AboutCloseButton"/>
                 </StackPanel>
             </Grid>
