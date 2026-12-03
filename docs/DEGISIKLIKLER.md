@@ -1,5 +1,10 @@
 ﻿# Değişiklikler (en yeni üstte)
 
+## 2026-12-03 — TEK-712 — Coder: Hakkında penceresi
+
+- Tray menüsüne "Hakkında" eklendi (`AboutWindow`): uygulama sürümü (assembly sürümü), geliştirici Batuhan OK, e-posta activ45@hotmail.com (mailto bağlantısı). Daha önce hakkında sayfası yoktu.
+- Bu makinede .NET SDK yok: derleme ve arayüz denemesi yapılmadı; Windows'ta elle denenmeli.
+
 ## 2026-12-01 — TEK-669 (ana: TEK-668) — WinVMAgent: canlı liste görünümü, Tab girintisi ayarı, başlık sağ tuş menüsü, sürüm 0.5.0
 
 - Liste satırları görsel madde imli/numaralı çiziliyor (kayıt biçimi Markdown, değişmedi). Tab girintisi ayarı (`tab_width`, 2/4/8, varsayılan 4). Başlık şeridinde yalnızca X; diğerleri başlık sağ tuş menüsünde.
