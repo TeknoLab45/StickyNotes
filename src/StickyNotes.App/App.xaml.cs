@@ -171,6 +171,7 @@ public partial class App : Application
         menu.Items.Add(_syncStatusItem);
         menu.Items.Add("Şimdi eşitle", null, (_, _) => Dispatcher.Invoke(RunSyncNow));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Hakkında", null, (_, _) => Dispatcher.Invoke(ShowAbout));
         menu.Items.Add("Çıkış", null, (_, _) => Dispatcher.Invoke(ExitApp));
 
         ThemedMenuRenderer.Apply(menu);
@@ -184,6 +185,16 @@ public partial class App : Application
             Visible = true
         };
         _tray.DoubleClick += (_, _) => Dispatcher.Invoke(() => _manager!.NewNote());
+    }
+
+    private AboutWindow? _about;
+
+    private void ShowAbout()
+    {
+        if (_about != null) { _about.Activate(); return; }
+        _about = new AboutWindow();
+        _about.Closed += (_, _) => _about = null;
+        _about.Show();
     }
 
     private void RunSyncNow() => _ = Sync?.RunNowAsync();
